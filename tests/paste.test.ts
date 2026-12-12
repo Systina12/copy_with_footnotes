@@ -32,6 +32,26 @@ describe.each([oldVersion, currentVersion])("Paste using actual Obsidian $versio
 });
 
 describe("clipboard parsing and rewriting", () => {
+  it("keeps long plain clipboard text byte-for-byte without extracting Markdown", () => {
+    const source = "Paragraph without footnotes.\r\n".repeat(5000);
+    expect(parseClipboardFootnotes(source)).toEqual({ source, body: source, definitions: [],
+      references: [], bodyReferences: [], reservedIds: new Set() });
+  });
+
+  it("still detects inline math after a paragraph of monetary amounts", () => {
+    const prices = "$50, ".repeat(1000);
+    expect(parseClipboardFootnotes(prices + "See[^a]\n\n[^a]: A").bodyReferences).toHaveLength(1);
+    expect(() => parseClipboardFootnotes(prices + "\r\n \r\n$x[^a]$\r\n\r\n[^a]: A")).toThrow(FootnoteError);
+  });
+
+  it("retains internal blank lines and strips only a final separator, including in CRLF notes", () => {
+    const body = "See[^a]\r\n" + "\r\n".repeat(10000) + "End  ";
+    const incoming = parseClipboardFootnotes(body + "\r\n \t\r\n[^a]: A");
+    expect(incoming.body).toBe(body);
+    const resolution = resolveFootnoteConflicts(incoming, collectDestinationFootnotes("", {}));
+    expect(rewriteIncomingFootnotes(incoming, resolution).body).toBe(body);
+  });
+
   it("returns body, labels and nested reference spans from original source", () => {
     const source = "A[^a] A[^a]\n\n[^a]: See [^b].\n    More\n[^b]: B";
     const parsed = parseClipboardFootnotes(source);

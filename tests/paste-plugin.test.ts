@@ -112,6 +112,8 @@ async function harness(saved: unknown = { enablePaste: true }) {
     settingTab: addSettingTab.mock.calls[0][0], renderedSettings,
     run: async () => { await commands.find((command) => command.id === "paste")!.callback!(); },
     edit: (source = state.source) => { state.source = source; listeners.get("editor-change")!(editor, { file }); },
+    switchAway: () => { state.active = false; listeners.get("active-leaf-change")?.(null); },
+    indexOther: () => listeners.get("changed")!(new TFile(), "Other", {}),
     index: (source = state.source, cache = structuredClone(initialCache)) => listeners.get("changed")!(file, source, cache),
     menu: () => {
       const items: { title: string; icon: string; callback: () => unknown }[] = [];
@@ -349,6 +351,45 @@ describe("metadata freshness without permanent fallback", () => {
     app.index(); await pending;
     expect(app.state.source).toBe(cases[1].expected);
     expect(app.notices).toEqual(["Footnotes: 1 added, 0 reused."]);
+  });
+
+  it.each(["typing", "switching editors"])("releases a pending paste immediately on %s", async (action) => {
+    vi.useFakeTimers();
+    const app = await harness(); app.edit();
+    const pending = app.run(); await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(1);
+    if (action === "typing") app.edit("Changed");
+    else app.switchAway();
+    expect(vi.getTimerCount()).toBe(0);
+    await pending;
+    expect(app.transaction).not.toHaveBeenCalled();
+    expect(app.notices).toEqual(["Paste location changed; try again"]);
+    app.state.active = true;
+    app.readText.mockResolvedValue("new");
+    await app.run();
+    expect(app.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("does not reread the editor while other notes are indexing", async () => {
+    vi.useFakeTimers();
+    const app = await harness(); app.edit();
+    const pending = app.run(); await vi.advanceTimersByTimeAsync(0);
+    const read = vi.spyOn(app.editor, "getValue");
+    app.indexOther();
+    expect(read).not.toHaveBeenCalled();
+    app.index(); await pending;
+    expect(app.state.source).toBe(cases[1].expected);
+  });
+
+  it("pastes again immediately after undo restores the verified startup buffer", async () => {
+    vi.useFakeTimers();
+    const app = await harness(); await app.run();
+    app.edit(initialSource); app.state.start = app.state.end = 0;
+    const retry = app.run(); await vi.advanceTimersByTimeAsync(0);
+    expect(app.save).not.toHaveBeenCalled();
+    await retry;
+    expect(app.state.source).toBe(cases[1].expected);
+    expect(app.transaction).toHaveBeenCalledTimes(2);
   });
 
   it("times out safely and recovers on the next indexed paste", async () => {

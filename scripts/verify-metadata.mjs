@@ -12,7 +12,7 @@ let metadata;
 const self = { postMessage: (message) => { metadata = message; } };
 const context = createContext({ self, console, TextEncoder, TextDecoder, performance, setTimeout, clearTimeout });
 runInContext(await readFile(workerPath, "utf8"), context, { timeout: 10000 });
-const compiled = await build({ entryPoints: ["src/footnotes.ts"], bundle: true, write: false, format: "esm" });
+const compiled = await build({ entryPoints: ["src/footnotes.ts"], bundle: true, write: false, format: "esm", platform: "node" });
 const { buildClipboardText } = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].contents).toString("base64")}`);
 const pasteCompiled = await build({ entryPoints: ["src/paste.ts"], bundle: true, write: false, format: "esm", platform: "node" });
 const { buildPasteEdits, pasteCaretPosition } = await import(`data:text/javascript;base64,${Buffer.from(pasteCompiled.outputFiles[0].contents).toString("base64")}`);
@@ -23,8 +23,10 @@ for (const item of cases) {
   assert.ok(metadata, `${item.name}: worker did not return metadata`);
   const cache = { footnotes: metadata.footnotes ?? [], footnoteRefs: metadata.footnoteRefs ?? [] };
   const start = item.source.indexOf(item.selection);
-  const output = buildClipboardText({ source: item.source, selectionStart: start, selectionEnd: start + item.selection.length, cache });
+  const selection = { source: item.source, selectionStart: start, selectionEnd: start + item.selection.length };
+  const output = buildClipboardText({ ...selection, cache });
   assert.equal(output, item.expected, `${version}: ${item.name}`);
+  assert.equal(buildClipboardText(selection), output, `${version}: editor fallback for ${item.name}`);
   fixtures.push({ name: item.name, ...cache });
 }
 const outputPath = resolve(`tests/fixtures/obsidian-${version}.json`);

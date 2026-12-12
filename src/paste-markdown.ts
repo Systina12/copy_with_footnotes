@@ -1,8 +1,5 @@
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
-import { gfmFootnote } from "micromark-extension-gfm-footnote";
-import type { Nodes } from "mdast";
-import { blockIsOpen, opaqueMarkdownRanges, SpanIndex } from "./markdown-context";
+import { trailingLines } from "./separators";
+import { parseFootnoteSyntax } from "./markdown-context";
 
 export interface Span { start: number; end: number }
 export interface TextEdit extends Span { text: string }
@@ -52,96 +49,73 @@ export function reserveIds(source: string): Set<string> {
 }
 
 export function parseClipboardFootnotes(source: string): ClipboardFootnotes {
-  const tree = fromMarkdown(source, {
-    extensions: [gfmFootnote()], mdastExtensions: [gfmFootnoteFromMarkdown()],
-  });
+  if (!source.includes("[^")) {
+    return { source, body: source, definitions: [], references: [], bodyReferences: [], reservedIds: new Set() };
+  }
+  const parsed = parseFootnoteSyntax(source);
   const definitions: Definition[] = [];
   const references: Reference[] = [];
   const bodyReferences: Reference[] = [];
   const ids = new Set<string>();
-  const stack: { node: Nodes; parent: string; owner?: Definition }[] = [{ node: tree, parent: "" }];
-  let unclosedBlock = false;
-  // Do not reinterpret Obsidian-only constructs as GFM footnotes. Ordinary
-  // comments, wikilinks, math and frontmatter without footnotes remain untouched.
-  const literalRanges: Span[] = [];
-  const nodes: Nodes[] = [tree];
-  while (nodes.length) {
-    const node = nodes.pop()!;
-    if (["code", "inlineCode", "html"].includes(node.type)) {
-      literalRanges.push({ start: node.position!.start.offset!, end: node.position!.end.offset! });
-    } else if ("children" in node) for (const child of node.children) nodes.push(child);
-  }
-  const opaque = opaqueMarkdownRanges(source, literalRanges);
-  const opaqueIndex = new SpanIndex(opaque.ranges);
-  while (stack.length) {
-    const item = stack.pop()!;
-    const { node, parent } = item;
-    let owner = item.owner;
-    if (node.type === "footnoteDefinition" || node.type === "footnoteReference") {
-      const start = node.position?.start.offset ?? -1;
-      const end = node.position?.end.offset ?? -1;
-      if (!validSpan(source, { start, end }) || opaqueIndex.containing(start)) {
-        throw new FootnoteError("Footnotes inside unsupported Markdown syntax");
-      }
-      const raw = source.slice(start, end);
-      const match = /^\[\^([^\s[\]\\]+)\]/.exec(raw);
-      if (!match) throw new FootnoteError("Unsupported footnote label");
-      const name = match[1];
-      const id = name.toLowerCase();
-      const label = { start: start + 2, end: start + 2 + name.length };
-      if (node.type === "footnoteDefinition") {
-        const lineStart = source.lastIndexOf("\n", start - 1) + 1;
-        if (parent !== "root" || !/^ {0,3}$/.test(source.slice(lineStart, start)) || raw[match[0].length] !== ":") {
-          throw new FootnoteError("Footnote definitions inside lists or quotes");
-        }
-        if (ids.has(id)) throw new FootnoteError("Duplicate footnote IDs in the clipboard");
-        ids.add(id);
-        owner = { start: lineStart, end, id, name, label, text: source.slice(lineStart, end), references: [] };
-        definitions.push(owner);
-      } else {
-        if (raw !== match[0]) throw new FootnoteError("Unsupported reference boundary");
-        const reference = { ...label, id };
-        references.push(reference);
-        (owner?.references ?? bodyReferences).push(reference);
-      }
-    } else if ((node.type === "code" || node.type === "html") && parent === "root") {
-      const raw = source.slice(node.position!.start.offset, node.position!.end.offset);
-      unclosedBlock ||= blockIsOpen(raw, node.type);
+  if (parsed.hiddenReferences) throw new FootnoteError("Footnotes inside unsupported Markdown syntax");
+  for (const { start, end, parent } of parsed.definitions) {
+    if (parsed.opaqueIndex.containing(start)) throw new FootnoteError("Footnotes inside unsupported Markdown syntax");
+    const raw = source.slice(start, end);
+    const match = /^\[\^([^\s[\]\\]+)\]:/.exec(raw);
+    if (!match) throw new FootnoteError("Unsupported footnote label");
+    const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+    if (parent !== "root" || !/^ {0,3}$/.test(source.slice(lineStart, start))) {
+      throw new FootnoteError("Footnote definitions inside lists or quotes");
     }
-    if ("children" in node) {
-      for (let i = node.children.length - 1; i >= 0; i--) stack.push({ node: node.children[i], parent: node.type, owner });
-    }
+    const name = match[1];
+    const id = name.toLowerCase();
+    if (ids.has(id)) throw new FootnoteError("Duplicate footnote IDs in the clipboard");
+    ids.add(id);
+    const label = { start: start + 2, end: start + 2 + name.length };
+    definitions.push({ start: lineStart, end, id, name, label, text: source.slice(lineStart, end), references: [] });
   }
-  if (definitions.length && (unclosedBlock || opaque.unclosed)) throw new FootnoteError("Unclosed Markdown block in the clipboard");
+  if (definitions.length && parsed.open.length) throw new FootnoteError("Unclosed Markdown block in the clipboard");
+  // Match by corrected source spans, not the GFM parent. A wrapped year or
+  // following table can move a reference across a definition boundary.
+  let owner = 0;
+  for (const { start, end, id } of parsed.references) {
+    if (!/^\[\^[^\s[\]\\]+\]$/.test(source.slice(start, end))) throw new FootnoteError("Unsupported reference boundary");
+    const reference = { start: start + 2, end: end - 1, id };
+    references.push(reference);
+    while (owner < definitions.length && definitions[owner].end <= start) owner++;
+    const definition = definitions[owner];
+    if (definition && start >= definition.start && end <= definition.end) definition.references.push(reference);
+    else bodyReferences.push(reference);
+  }
   return { source, definitions, references, bodyReferences, reservedIds: reserveIds(source),
     body: extractBody(source, definitions, []) };
 }
 
 export function extractBody(source: string, definitions: readonly Span[], replacements: readonly TextEdit[]): string {
+  if (!definitions.length) return replacements.length ? applyEdits(source, replacements) : source;
   const removals: TextEdit[] = [];
   for (const definition of definitions) {
     const previous = removals[removals.length - 1];
     if (previous && /^\s*$/.test(source.slice(previous.end, definition.start))) previous.end = definition.end;
     else removals.push({ ...definition, text: "" });
   }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const firstText = source.search(/\S/);
   for (const removal of removals) {
-    if (/^\s*$/.test(source.slice(removal.end))) {
+    const trailing = trailingLines(source, removal.start);
+    if (removal === removals.at(-1) && /^\s*$/.test(source.slice(removal.end))) {
       // Drop the separator before a trailing definition block, not body text.
-      removal.start -= source.slice(0, removal.start).match(/(?:\r?\n[\t ]*)+$/)?.[0].length ?? 0;
+      removal.start = trailing.start;
       removal.end = source.length;
     } else {
       // Consume complete separator lines, never the next nonempty line's indent.
       removal.end += source.slice(removal.end).match(/^(?:[\t ]*\r?\n)+/)?.[0].length ?? 0;
-      const before = source.slice(0, removal.start);
-      if (before.trim()) {
-        const trailing = before.match(/(?:\r?\n[\t ]*)+$/)?.[0] ?? "";
-        const breaks = trailing.match(/\n/g)?.length ?? 0;
-        // Removing an interrupting definition must not merge its surrounding
-        // body paragraphs into one paragraph.
-        removal.text = (source.includes("\r\n") ? "\r\n" : "\n").repeat(Math.max(0, 2 - breaks));
+      if (firstText < removal.start) {
+        // Preserve separate paragraphs on either side of a removed definition.
+        removal.text = newline.repeat(Math.max(0, 2 - trailing.breaks));
       }
     }
-    if (/^\s*$/.test(source.slice(0, removal.start))) removal.start = 0;
+    if (firstText >= removal.start) removal.start = 0;
   }
   let removalIndex = 0;
   const bodyEdits = [...replacements].sort((a, b) => a.start - b.start).filter((replacement) => {

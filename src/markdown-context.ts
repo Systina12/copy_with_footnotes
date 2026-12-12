@@ -1,7 +1,8 @@
 import type { Span } from "./paste-markdown";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
+import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import type { Nodes } from "mdast";
-
 // Index potentially overlapping parser spans once. Syntax scanners can then
 // locate the literal containing an offset without repeatedly walking every span.
 export class SpanIndex {
@@ -72,6 +73,7 @@ export function opaqueMarkdownRanges(source: string, literalRanges: readonly Spa
   const ranges: (Span & { openEnd?: boolean })[] = [];
   const literals = new SpanIndex(literalRanges);
   let unclosed = false;
+  let noMathCloseBefore = 0;
   const frontmatter = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?=\r?\n|$)/.exec(source);
   if (frontmatter) ranges.push({ start: 0, end: frontmatter[0].length });
   const tokens = /%%|\[\[|\^\[|\$\$|\$/g;
@@ -95,16 +97,21 @@ export function opaqueMarkdownRanges(source: string, literalRanges: readonly Spa
     } else if (match[0] === "$") {
       // Obsidian allows inline math across soft line breaks, but not blank
       // paragraphs. Whitespace and a following digit disqualify closing '$'.
-      if (!source[tokens.lastIndex] || /\s/.test(source[tokens.lastIndex])) continue;
-      let index = source.indexOf("$", tokens.lastIndex);
+      if (start < noMathCloseBefore || !source[tokens.lastIndex] || /\s/.test(source[tokens.lastIndex])) continue;
+      let search = tokens.lastIndex;
+      let index = source.indexOf("$", search);
       while (index >= 0) {
-        if (/\r?\n[\t ]*\r?\n/.test(source.slice(start, index))) break;
+        if (/\r?\n[\t ]*\r?\n/.test(source.slice(search, index))) break;
         if (!escaped(source, index) && !/\s/.test(source[index - 1]) && !/[0-9]/.test(source[index + 1] ?? "")) {
           end = index + 1;
           break;
         }
-        index = source.indexOf("$", index + 1);
+        search = index + 1;
+        index = source.indexOf("$", search);
       }
+      // A price list can contain thousands of dollars but no closing delimiter.
+      // Every intervening opener would search the same unsuccessful suffix.
+      if (end < 0) noMathCloseBefore = index < 0 ? source.length : index;
     } else {
       const close = match[0] === "[[" ? "]]" : match[0];
       let index = source.indexOf(close, tokens.lastIndex);
@@ -139,4 +146,166 @@ export function blockIsOpen(raw: string, type: string): boolean {
   if (text.startsWith("<?")) return !text.includes("?>");
   const html = /^<(script|style|pre|textarea)(?:\s|>)/i.exec(text);
   return !!html && !new RegExp(`</${html[1]}\\s*>`, "i").test(text);
+}
+
+// Obsidian distinguishes tables with and without a leading pipe.
+function isTableDelimiter(header: string, delimiter: string): boolean {
+  if (header.startsWith("|")) return /^\|[ \t]*:?-/.test(delimiter) && delimiter.indexOf("|", 1) > 0;
+  return header.includes("|") && /^ {0,1}:?-/.test(delimiter);
+}
+
+// GFM can absorb the following Obsidian block as an unindented continuation.
+// Keep genuine lazy continuations and indented content, but don't copy the next
+// heading, table, display math, or link definition along with the footnote.
+function definitionEnd(source: string, start: number, end: number): number {
+  const before = (line: number) => source[line - 2] === "\r" ? line - 2 : line - 1;
+  // Adjacent quote definitions can leave the next line's "> " in the first span.
+  while (end > start) {
+    const last = source.lastIndexOf("\n", end - 1) + 1;
+    if (last <= start || !/^[>\t ]*$/.test(source.slice(last, end))) break;
+    end = before(last);
+  }
+  let line = start;
+  while (line < end) {
+    const next = source.indexOf("\n", line) + 1;
+    if (!next || before(next) > end) break;
+    const following = source.indexOf("\n", next);
+    const text = source.slice(next, following < 0 ? source.length : before(following + 1));
+    const heading = /^(?:=+|-+)$/.test(text);
+    const table = text.includes("|") && text.includes("-") && /^[|:\t -]+$/.test(text) &&
+      isTableDelimiter(source.slice(line, before(next)), text);
+    if ((heading || table) && !source.startsWith("    ", line) && source[line] !== "\t") {
+      return line === start ? start : before(line);
+    }
+    if (next >= end) break;
+    if (/^ {0,3}\$\$(?!.*\$\$)/.test(text)) return before(next);
+    // "[source]: A paper by Smith" is prose, not a link definition.
+    if (/^ {0,3}\[[^\]]+\]:[\t ]*\S/.test(text) && fromMarkdown(text).children[0]?.type === "definition") {
+      return before(next);
+    }
+    line = next;
+  }
+  return end;
+}
+
+// A wrapped citation can start with "2026. Title". Obsidian keeps that line
+// (and subsequent indented paragraphs) in the definition. GFM starts a list
+// instead. Disambiguate just those list markers in a length-preserving parser
+// view; all offsets, references and clipboard text still use the original.
+function footnoteTree(text: string) {
+  const parse = (value: string) => fromMarkdown(value, {
+    extensions: [gfmFootnote()], mdastExtensions: [gfmFootnoteFromMarkdown()],
+  });
+  const tree = parse(text);
+  const parts: string[] = [];
+  let cursor = 0;
+  let continuation = -1;
+  for (const node of tree.children) {
+    if (node.type === "footnoteDefinition") {
+      const { start, end } = node.position!;
+      continuation = /^\[\^[^\]]+\]:$/.test(text.slice(start.offset, end.offset)) ? -1 : end.line;
+    } else if (node.type === "list" && node.ordered && node.position!.start.line === continuation + 1) {
+      for (const item of node.children) {
+        const { start, end } = item.position!;
+        const offset = start.offset!;
+        const marker = /^(\d+)[.)]/.exec(text.slice(offset, offset + 10));
+        if (start.line !== continuation + 1 || !marker || marker[1] === "1") break;
+        const punctuation = offset + marker[1].length;
+        parts.push(text.slice(cursor, punctuation), ":");
+        cursor = punctuation + 1;
+        continuation = end.line;
+      }
+    } else continuation = -1;
+  }
+  if (!parts.length) return tree;
+  parts.push(text.slice(cursor));
+  return parse(parts.join(""));
+}
+
+// GFM gives footnotes priority over Markdown links. In Obsidian the whole
+// of "[^x](target)" is a link, including any marker in its destination.
+// Resolve ambiguous labels with ordinary Markdown only when one occurs.
+function footnoteLinks(source: string): Span[] {
+  if (!/\[\^[^\s[\]\\]+\]\(/.test(source)) return [];
+  const links: Span[] = [];
+  const stack: Nodes[] = [fromMarkdown(source)];
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.type === "link" || node.type === "image") {
+      const start = node.position!.start.offset!;
+      if (source.startsWith("[^", start) || source.startsWith("![^", start)) {
+        links.push({ start, end: node.position!.end.offset! });
+      }
+    }
+    if ("children" in node) for (const child of node.children) stack.push(child);
+  }
+  return links;
+}
+
+export function parseFootnoteSyntax(source: string, ids?: ReadonlySet<string>) {
+  // Stubs resolve references whose actual definitions are outside this local
+  // context. Their spans are excluded from all checks below.
+  const text = ids ? source + "\n\n" + [...ids].map((id) => `[^${id}]: .`).join("\n") : source;
+  const tree = footnoteTree(text);
+  const references: (Span & { id: string })[] = [];
+  const definitions: (Span & { label: number; parent: string; interruptsParagraph: boolean })[] = [];
+  const links = footnoteLinks(source);
+  const literals: Span[] = [...links];
+  const open: Span[] = [];
+  let urlEnd = 0;
+  const stack: { node: Nodes; parent: string; previous?: Nodes }[] = [{ node: tree, parent: "" }];
+  while (stack.length) {
+    const { node, parent, previous } = stack.pop()!;
+    const start = node.position?.start.offset ?? source.length;
+    if (node.type !== "root" && start >= source.length) continue;
+    const end = Math.min(node.position?.end.offset ?? 0, source.length);
+    const raw = source.slice(start, end);
+    if (["code", "inlineCode", "html"].includes(node.type)) {
+      literals.push({ start, end });
+      if (parent === "root" && blockIsOpen(raw, node.type)) open.push({ start, end });
+    }
+    if (node.type === "footnoteReference") {
+      // A marker in a bare URL's path or query is part of the URL. A link
+      // followed by a real reference, as in [text](url)[^a], stays separate.
+      if (start >= urlEnd && previous?.type === "text") {
+        const bound = previous.position!.start.offset!;
+        let offset = start;
+        while (offset > bound && !/\s/.test(source[offset - 1])) offset--;
+        const url = /(?:https?:\/\/|www\.)[a-z0-9-]+\.[a-z0-9-]+/i.exec(source.slice(offset, start));
+        if (url) {
+          urlEnd = end;
+          while (urlEnd < source.length && !/\s/.test(source[urlEnd])) urlEnd++;
+          links.push({ start: offset + url.index, end: urlEnd });
+        }
+      }
+      references.push({ start, end, id: raw.slice(2, -1).toLowerCase() });
+    } else if (node.type === "footnoteDefinition") {
+      // Unlike GFM, Obsidian doesn't let a run of definitions interrupt a paragraph.
+      const adjacent = previous?.position?.end.line === node.position!.start.line - 1;
+      const afterBlock = previous?.type === "paragraph" &&
+        /\n[\t ]*(?:\$\$|%%)[\t ]*$/.test(source.slice(previous.position!.start.offset, previous.position!.end.offset));
+      const interruptsParagraph = adjacent && (previous?.type === "paragraph" && !afterBlock ||
+        previous?.type === "footnoteDefinition" && !!definitions.at(-1)?.interruptsParagraph);
+      const limit = definitionEnd(source, start, end);
+      if (limit > start) definitions.push({ start, end: limit, label: start + raw.indexOf("[^") + 2,
+        parent, interruptsParagraph });
+    }
+    if ("children" in node) {
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push({ node: node.children[i], parent: node.type, previous: node.children[i - 1] });
+      }
+    }
+  }
+  const opaque = opaqueMarkdownRanges(source, literals);
+  const opaqueIndex = new SpanIndex(opaque.ranges);
+  open.push(...opaque.ranges.filter((range) => range.openEnd));
+  const linkIndex = new SpanIndex(links.filter((link) => !opaqueIndex.containing(link.start)));
+  let hiddenReferences = false;
+  const visible = references.filter(({ start }) => {
+    if (linkIndex.containing(start)) return false;
+    if (!opaqueIndex.containing(start)) return true;
+    hiddenReferences = true;
+    return false;
+  });
+  return { definitions, open, opaqueIndex, references: visible, hiddenReferences };
 }

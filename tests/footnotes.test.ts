@@ -28,6 +28,32 @@ describe.each([captured, minimumVersion])("real Obsidian $version metadata", (re
   });
 });
 
+describe("copy from the editor before indexing", () => {
+  it.each(cases)("matches indexed behavior: $name", ({ source, selection, expected }) => {
+    const selectionStart = source.indexOf(selection);
+    expect(buildClipboardText({ source, selectionStart, selectionEnd: selectionStart + selection.length,
+      cache: null })).toBe(expected);
+  });
+
+  it.each([
+    "---\ntitle: X[^x]\n---", "%% X[^x] %%", "[[note|X[^x]]]", "$X[^x]$",
+    "$$\nX[^x]\n$$", "^[X[^x]]", "<!-- X[^x] -->", "[link](X[^x])",
+  ])("ignores a selected fragment inside %s", (fragment) => {
+    const source = fragment + "\n\n[^x]: Not a note to copy";
+    const start = source.indexOf("X[^x]");
+    expect(buildClipboardText({ source, selectionStart: start, selectionEnd: start + 5 })).toBe("X[^x]");
+  });
+
+  it.each(["%%\n\n[^a]: Hidden\n\n%%", "$$\n\n[^a]: Hidden\n\n$$", "Text\n[^a]: No paragraph break"])(
+    "does not append a hidden or interrupted definition: %s", (fragment) => {
+      expect(copy("Alpha[^a]\n\n" + fragment, null)).toBe(basic.selection);
+    });
+
+  it("distinguishes real and commented-out definitions with the same id", () => {
+    expect(copy("Alpha[^a]\n\n%%\n\n[^a]: Hidden\n\n%%\n\n[^a]: Source", null)).toBe(basic.expected);
+  });
+});
+
 describe("stale cache and offsets", () => {
   it("normalizes a reverse selection using Editor.posToOffset", () => {
     const editor: Pick<Editor, "getCursor" | "posToOffset"> = {
@@ -65,10 +91,6 @@ describe("stale cache and offsets", () => {
 
   it("rejects any different indexed snapshot including same-length edits", () => {
     expect(copy(basic.source.replace("Source", "Newest"), basicCache, basic.source)).toBe(basic.selection);
-  });
-
-  it("copies normally without metadata", () => {
-    expect(copy(basic.source, null)).toBe(basic.selection);
   });
 
   it("does not duplicate a definition partially included in the selection", () => {

@@ -1,8 +1,4 @@
-import { fromMarkdown } from "mdast-util-from-markdown";
-import { gfmFootnoteFromMarkdown } from "mdast-util-gfm-footnote";
-import { gfmFootnote } from "micromark-extension-gfm-footnote";
-import type { Nodes } from "mdast";
-import { blockIsOpen, opaqueMarkdownRanges, SpanIndex } from "./markdown-context";
+import { parseFootnoteSyntax } from "./markdown-context";
 import { FootnoteError, validSpan, type Span, type TextEdit } from "./paste-markdown";
 import type { DestinationFootnotes, FootnoteMetadata } from "./paste-destination";
 
@@ -17,46 +13,6 @@ interface PasteContextInput {
   bodyIds: readonly string[];
   cache: FootnoteMetadata | null;
   destination: DestinationFootnotes;
-}
-
-function syntax(source: string, ids: ReadonlySet<string>) {
-  // Stubs resolve references whose actual definitions are outside this local
-  // context. Their spans are excluded from all checks below.
-  const text = source + "\n\n" + [...ids].map((id) => `[^${id}]: .`).join("\n");
-  const tree = fromMarkdown(text, { extensions: [gfmFootnote()], mdastExtensions: [gfmFootnoteFromMarkdown()] });
-  const references: (Span & { id: string })[] = [];
-  const definitions: (Span & { label: number; parent: string; interruptsParagraph: boolean })[] = [];
-  const literals: Span[] = [];
-  const open: Span[] = [];
-  const stack: { node: Nodes; parent: string; previous?: Nodes }[] = [{ node: tree, parent: "" }];
-  while (stack.length) {
-    const { node, parent, previous } = stack.pop()!;
-    const start = node.position?.start.offset ?? source.length;
-    if (node.type !== "root" && start >= source.length) continue;
-    const end = Math.min(node.position?.end.offset ?? 0, source.length);
-    const raw = source.slice(start, end);
-    if (["code", "inlineCode", "html"].includes(node.type)) {
-      literals.push({ start, end });
-      if (parent === "root" && blockIsOpen(raw, node.type)) open.push({ start, end });
-    }
-    if (node.type === "footnoteReference") {
-      references.push({ start, end, id: raw.slice(2, -1).toLowerCase() });
-    } else if (node.type === "footnoteDefinition") {
-      definitions.push({ start, end, label: start + raw.indexOf("[^") + 2, parent,
-        interruptsParagraph: parent === "root" && previous?.type === "paragraph" &&
-          !/\r?\n[\t ]*\r?\n/.test(source.slice(previous.position!.end.offset, start)) });
-    }
-    if ("children" in node) {
-      for (let i = node.children.length - 1; i >= 0; i--) {
-        stack.push({ node: node.children[i], parent: node.type, previous: node.children[i - 1] });
-      }
-    }
-  }
-  const opaque = opaqueMarkdownRanges(source, literals);
-  const opaqueIndex = new SpanIndex(opaque.ranges);
-  open.push(...opaque.ranges.filter((range) => range.openEnd));
-  return { definitions, open, references: references.filter((reference) =>
-    !opaqueIndex.containing(reference.start)) };
 }
 
 export function validatePasteContext(input: PasteContextInput): void {
@@ -90,8 +46,8 @@ export function validatePasteContext(input: PasteContextInput): void {
     start: reference.position.start.offset, end: reference.position.end.offset, id: reference.id,
   })).filter(outside);
   const ids = new Set([...bodyIds, ...oldReferences.map((reference) => reference.id)]);
-  const standalone = syntax(body, new Set(bodyIds));
-  const actual = syntax(context, ids);
+  const standalone = parseFootnoteSyntax(body, new Set(bodyIds));
+  const actual = parseFootnoteSyntax(context, ids);
   const fail = () => { throw new FootnoteError("The paste would change footnote or Markdown boundaries"); };
   if (standalone.references.length !== bodyIds.length || standalone.references.some((reference, i) => reference.id !== bodyIds[i])) fail();
   const expected = [

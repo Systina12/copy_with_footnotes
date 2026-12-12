@@ -947,5 +947,232 @@
       "existing",
       "existing"
     ]
+  },
+  {
+    "name": "keep wrapped years together with their dependencies",
+    "target": "See | here.",
+    "clipboard": "A[^a]\n\n[^a]: Author.\n2026. Title[^b]\n[^b]: Detail",
+    "expected": "See A[^a] here.\n\n[^a]: Author.\n2026. Title[^b]\n[^b]: Detail",
+    "expectedIds": [
+      "a",
+      "b"
+    ],
+    "expectedRefs": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "rename both levels of a wrapped citation",
+    "target": "See | here.\n\n[^a]: Original\n[^b]: Old",
+    "clipboard": "A[^a]\n\n[^a]: Author.\n2026. Title[^b]\n[^b]: Detail",
+    "expected": "See A[^a-2] here.\n\n[^a]: Original\n[^b]: Old\n\n[^a-2]: Author.\n2026. Title[^b-2]\n[^b-2]: Detail",
+    "expectedIds": [
+      "a",
+      "b",
+      "a-2",
+      "b-2"
+    ],
+    "expectedRefs": [
+      "a-2",
+      "b-2"
+    ],
+    "summary": {
+      "added": 2,
+      "reused": 0,
+      "renamed": 2
+    }
+  },
+  {
+    "name": "reuse a multiline citation with an indented paragraph",
+    "target": "See | here.\n\n[^a]: Author.\n2026. Title\n\n    Details[^b]\n[^b]: Detail",
+    "clipboard": "A[^a]\n\n[^a]: Author.\n2026. Title\n\n    Details[^b]\n[^b]: Detail",
+    "expected": "See A[^a] here.\n\n[^a]: Author.\n2026. Title\n\n    Details[^b]\n[^b]: Detail",
+    "expectedIds": [
+      "a",
+      "b"
+    ],
+    "expectedRefs": [
+      "a",
+      "b"
+    ],
+    "summary": {
+      "added": 0,
+      "reused": 2,
+      "renamed": 0
+    }
+  },
+  {
+    "name": "put the real list in the body after a citation",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: Author.\n2026. Title\n1. First\n2. Second",
+    "expected": "A[^a]\n\n1. First\n2. Second\n\n[^a]: Author.\n2026. Title",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ]
+  },
+  {
+    "name": "keep a following table and its reference in the body",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: One\n|a|b|\n|-|-|\n|A[^b]|B|\n[^b]: Two",
+    "expected": "A[^a]\n\n|a|b|\n|-|-|\n|A[^b]|B|\n\n[^a]: One\n[^b]: Two",
+    "expectedIds": [
+      "a",
+      "b"
+    ],
+    "expectedRefs": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "keep a following heading in the body",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: One\nHeading\n===",
+    "expected": "A[^a]\n\nHeading\n===\n\n[^a]: One",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ]
+  },
+  {
+    "name": "keep a following equation in the body",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: One\n$$\nE=mc^2\n$$",
+    "expected": "A[^a]\n\n$$\nE=mc^2\n$$\n\n[^a]: One",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ]
+  },
+  {
+    "name": "keep a following link definition in the body",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: One\n[link]: https://example.org",
+    "expected": "A[^a]\n\n[link]: https://example.org\n\n[^a]: One",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ]
+  },
+  {
+    "name": "an apparent footnote in a heading stays plain text",
+    "target": "|",
+    "clipboard": "A[^a]\n\n[^a]: One\n---",
+    "expected": "A[^a]\n\n[^a]: One\n---",
+    "expectedIds": [],
+    "expectedRefs": []
+  },
+  {
+    "name": "renaming skips a link label and its target",
+    "target": "|\n\n[^a]: Original",
+    "clipboard": "[^a](path/[^a]) See[^a]\n\n[^a]: Incoming",
+    "expected": "[^a](path/[^a]) See[^a-2]\n\n[^a]: Original\n\n[^a-2]: Incoming",
+    "expectedIds": [
+      "a",
+      "a-2"
+    ],
+    "expectedRefs": [
+      "a-2"
+    ]
+  },
+  {
+    "name": "renaming skips markers in a bare URL",
+    "target": "|\n\n[^a]: Original",
+    "clipboard": "https://example.org/[^a]?q=[^a] See[^a]\n\n[^a]: Incoming",
+    "expected": "https://example.org/[^a]?q=[^a] See[^a-2]\n\n[^a]: Original\n\n[^a-2]: Incoming",
+    "expectedIds": [
+      "a",
+      "a-2"
+    ],
+    "expectedRefs": [
+      "a-2"
+    ]
+  },
+  {
+    "name": "renaming preserves a real footnote inside a link label",
+    "target": "|\n\n[^a]: Original",
+    "clipboard": "[See[^a]](target)\n\n[^a]: Incoming",
+    "expected": "[See[^a-2]](target)\n\n[^a]: Original\n\n[^a-2]: Incoming",
+    "expectedIds": [
+      "a",
+      "a-2"
+    ],
+    "expectedRefs": [
+      "a-2"
+    ]
+  },
+  {
+    "name": "a caret cannot split an existing marker",
+    "target": "Text [^|a] here.\n\n[^a]: A",
+    "clipboard": "New[^b]\n\n[^b]: B",
+    "expected": "Text [^a] here.\n\n[^a]: A",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ],
+    "cancelReason": "The paste location is inside protected Markdown syntax"
+  },
+  {
+    "name": "a partial selection cannot split an existing marker",
+    "target": "Text |[^a] here.\n\n[^a]: A",
+    "clipboard": "New[^b]\n\n[^b]: B",
+    "expected": "Text [^a] here.\n\n[^a]: A",
+    "expectedIds": [
+      "a"
+    ],
+    "expectedRefs": [
+      "a"
+    ],
+    "cancelReason": "The paste location is inside protected Markdown syntax",
+    "selection": "[^"
+  },
+  {
+    "name": "a complete selected marker can be replaced",
+    "target": "Text |[^a] here.\n\n[^a]: A",
+    "clipboard": "New[^b]\n\n[^b]: B",
+    "expected": "Text New[^b] here.\n\n[^a]: A\n\n[^b]: B",
+    "expectedIds": [
+      "a",
+      "b"
+    ],
+    "expectedRefs": [
+      "b"
+    ],
+    "selection": "[^a]"
+  },
+  {
+    "name": "a new reference can be inserted beside an existing one",
+    "target": "Text [^a]| here.\n\n[^a]: A",
+    "clipboard": "New[^b]\n\n[^b]: B",
+    "expected": "Text [^a]New[^b] here.\n\n[^a]: A\n\n[^b]: B",
+    "expectedIds": [
+      "a",
+      "b"
+    ],
+    "expectedRefs": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "a bare URL cannot swallow an inserted reference",
+    "target": "See https://example.org/|path",
+    "clipboard": "New[^b]\n\n[^b]: B",
+    "expected": "See https://example.org/path",
+    "expectedIds": [],
+    "expectedRefs": [],
+    "cancelReason": "The paste would change footnote or Markdown boundaries"
   }
 ]

@@ -72,6 +72,11 @@ export function collectDestinationFootnotes(source: string, cache: FootnoteMetad
     return { start, end, openEnd };
   });
   const literals = [...protectedRanges];
+  // Reference spans point to the ID, not its surrounding "[^" and "]".
+  // Replacing a whole marker is valid; cutting through its interior is not.
+  for (const ref of references) {
+    protectedRanges.push({ start: ref.start - 1, end: ref.end, onlyEndpoints: true, openEnd: false });
+  }
   for (const section of cache?.sections ?? []) {
     if (!["paragraph", "heading", "list", "blockquote", "table"].includes(section.type)) continue;
     const span = { start: section.position.start.offset, end: section.position.end.offset };

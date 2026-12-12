@@ -1655,6 +1655,920 @@
           "id": "a"
         }
       ]
+    },
+    {
+      "name": "definition followed by display math",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 19
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "definition followed by a table",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 19
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "definition followed by a link definition",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 19
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "apparent definition in a heading",
+      "footnotes": [],
+      "footnoteRefs": []
+    },
+    {
+      "name": "definition followed by a heading",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 19
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "quoted definitions stay separate",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 2,
+              "offset": 9
+            },
+            "end": {
+              "line": 2,
+              "col": 14,
+              "offset": 21
+            }
+          },
+          "id": "a"
+        },
+        {
+          "position": {
+            "start": {
+              "line": 3,
+              "col": 2,
+              "offset": 24
+            },
+            "end": {
+              "line": 3,
+              "col": 13,
+              "offset": 35
+            }
+          },
+          "id": "b"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "marker inside a quoted paragraph",
+      "footnotes": [],
+      "footnoteRefs": []
+    },
+    {
+      "name": "marker inside a list paragraph",
+      "footnotes": [],
+      "footnoteRefs": []
+    },
+    {
+      "name": "markers interrupting a paragraph",
+      "footnotes": [],
+      "footnoteRefs": []
+    },
+    {
+      "name": "definition after display math",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 5,
+              "col": 0,
+              "offset": 20
+            },
+            "end": {
+              "line": 5,
+              "col": 12,
+              "offset": 32
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "definition after a comment block",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 5,
+              "col": 0,
+              "offset": 21
+            },
+            "end": {
+              "line": 5,
+              "col": 12,
+              "offset": 33
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "definition with an indented thematic break",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 4,
+              "col": 8,
+              "offset": 36
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "definition with an indented table",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 4,
+              "col": 9,
+              "offset": 39
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "year on the next citation line",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 3,
+              "col": 15,
+              "offset": 36
+            }
+          },
+          "id": "a"
+        },
+        {
+          "position": {
+            "start": {
+              "line": 4,
+              "col": 0,
+              "offset": 37
+            },
+            "end": {
+              "line": 4,
+              "col": 12,
+              "offset": 49
+            }
+          },
+          "id": "b"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        },
+        {
+          "position": {
+            "start": {
+              "line": 3,
+              "col": 11,
+              "offset": 32
+            },
+            "end": {
+              "line": 3,
+              "col": 15,
+              "offset": 36
+            }
+          },
+          "id": "b"
+        }
+      ]
+    },
+    {
+      "name": "regular list after a citation",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 3,
+              "col": 11,
+              "offset": 32
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "numbered items separated by a blank line",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 3,
+              "col": 7,
+              "offset": 28
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "ordered list beginning at one",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 19
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "wrapped year followed by an indented paragraph",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 5,
+              "col": 15,
+              "offset": 49
+            }
+          },
+          "id": "a"
+        },
+        {
+          "position": {
+            "start": {
+              "line": 6,
+              "col": 0,
+              "offset": 50
+            },
+            "end": {
+              "line": 6,
+              "col": 12,
+              "offset": 62
+            }
+          },
+          "id": "b"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        },
+        {
+          "position": {
+            "start": {
+              "line": 5,
+              "col": 11,
+              "offset": 45
+            },
+            "end": {
+              "line": 5,
+              "col": 15,
+              "offset": 49
+            }
+          },
+          "id": "b"
+        }
+      ]
+    },
+    {
+      "name": "empty footnote before a numbered section",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 2,
+              "col": 5,
+              "offset": 12
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "colon followed by prose on a continuation line",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 3,
+              "col": 26,
+              "offset": 47
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "pipe-like continuation without a table",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 4,
+              "col": 3,
+              "offset": 29
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "wrapped years with different punctuation",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 7
+            },
+            "end": {
+              "line": 4,
+              "col": 20,
+              "offset": 53
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "a link label equal to a marker is not a reference",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 15
+            },
+            "end": {
+              "line": 2,
+              "col": 20,
+              "offset": 35
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": []
+    },
+    {
+      "name": "a reference inside a longer link label remains valid",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 17
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 29
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 2,
+              "offset": 2
+            },
+            "end": {
+              "line": 0,
+              "col": 6,
+              "offset": 6
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "an ordinary parenthesis after a reference",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 18
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 30
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 1,
+              "offset": 1
+            },
+            "end": {
+              "line": 0,
+              "col": 5,
+              "offset": 5
+            }
+          },
+          "id": "a"
+        }
+      ]
+    },
+    {
+      "name": "a bare URL path is not a footnote",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 27
+            },
+            "end": {
+              "line": 2,
+              "col": 20,
+              "offset": 47
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": []
+    },
+    {
+      "name": "a reference following a complete link",
+      "footnotes": [
+        {
+          "position": {
+            "start": {
+              "line": 2,
+              "col": 0,
+              "offset": 33
+            },
+            "end": {
+              "line": 2,
+              "col": 12,
+              "offset": 45
+            }
+          },
+          "id": "a"
+        }
+      ],
+      "footnoteRefs": [
+        {
+          "position": {
+            "start": {
+              "line": 0,
+              "col": 27,
+              "offset": 27
+            },
+            "end": {
+              "line": 0,
+              "col": 31,
+              "offset": 31
+            }
+          },
+          "id": "a"
+        }
+      ]
     }
   ]
 }

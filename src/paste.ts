@@ -1,4 +1,5 @@
 import type { EditorPosition } from "obsidian";
+import { trailingLines } from "./separators";
 import { applyEdits, extractBody, FootnoteError, parseClipboardFootnotes,
   type ClipboardFootnotes, type TextEdit } from "./paste-markdown";
 import { chooseFootnoteBlock, collectDestinationFootnotes,
@@ -31,7 +32,8 @@ export function rewriteIncomingFootnotes(incoming: ClipboardFootnotes, resolutio
     const name = resolution.mapping.get(span.id);
     return name && name.toLowerCase() !== span.id ? [{ start: span.start, end: span.end, text: name }] : [];
   });
-  const body = extractBody(incoming.source, incoming.definitions, replacements(incoming.bodyReferences));
+  const bodyChanges = replacements(incoming.bodyReferences);
+  const body = bodyChanges.length ? extractBody(incoming.source, incoming.definitions, bodyChanges) : incoming.body;
   const definitions = resolution.ordered.filter((definition) => !resolution.reused.has(definition.id)).map((definition) =>
     applyEdits(definition.text, replacements([{ ...definition.label, id: definition.id }, ...definition.references])
       .map((span) => ({ ...span, start: span.start - definition.start, end: span.end - definition.start }))));
@@ -40,11 +42,9 @@ export function rewriteIncomingFootnotes(incoming: ClipboardFootnotes, resolutio
 
 function separatedInsertion(source: string, offset: number, text: string): string {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const left = source.slice(0, offset);
   const right = source.slice(offset);
-  const trailing = left.match(/(?:\r?\n[\t ]*)+$/)?.[0] ?? "";
   const leading = right.match(/^(?:[\t ]*\r?\n)+/)?.[0] ?? "";
-  const before = left ? Math.max(2 - (trailing.match(/\n/g)?.length ?? 0), trailing && !trailing.endsWith("\n") ? 1 : 0) : 0;
+  const before = offset ? trailingLines(source, offset).needed : 0;
   const after = right ? Math.max(0, 2 - (leading.match(/\n/g)?.length ?? 0)) : 0;
   return newline.repeat(before) + text + newline.repeat(after);
 }

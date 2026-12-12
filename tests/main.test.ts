@@ -1,7 +1,7 @@
 import { buildSync } from "esbuild";
 import { runInNewContext } from "node:vm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Command } from "obsidian";
+import type { CachedMetadata, Command } from "obsidian";
 import * as cmState from "@codemirror/state";
 import * as cmCommands from "@codemirror/commands";
 import cases from "./cases.json";
@@ -40,7 +40,7 @@ function harness() {
   let mode = "source";
   let active = true;
   const cache = structuredClone(captured.fixtures[0]);
-  const getFileCache = vi.fn(() => cache);
+  const getFileCache = vi.fn((): CachedMetadata | null => cache);
   const view = {
     file, getMode: () => mode,
     editor: { getValue: () => source, listSelections: () => Array(selections).fill(null),
@@ -97,7 +97,7 @@ describe("command integration", () => {
 
   it("registers exactly one command and cleanup-managed listeners", () => {
     expect(app.commands.map(({ id, name }) => ({ id, name }))).toEqual([{ id: "copy", name: "Copy selection" }]);
-    expect(app.registerEvent).toHaveBeenCalledTimes(4);
+    expect(app.registerEvent).toHaveBeenCalledTimes(5);
     expect(app.registerEditorExtension).toHaveBeenCalledOnce();
     expect(app.registerEvent.mock.calls.map(([ref]) => ref.event)).toContain("editor-menu");
   });
@@ -131,14 +131,16 @@ describe("command integration", () => {
     expect(app.notices).toEqual(["No active Markdown editor"]);
   });
 
-  it("degrades until the edited source is indexed, then recovers", async () => {
+  it("copies current text immediately before, during, and after indexing", async () => {
     const current = cases[0].source.replace("Source", "Newest");
     app.edit(current);
-    await app.run();
-    expect(app.writeText).toHaveBeenLastCalledWith(cases[0].selection);
+    const copy = app.run();
+    // Clipboard access must not be deferred to another turn of the event loop.
+    expect(app.writeText).toHaveBeenLastCalledWith(current);
+    await copy;
     app.indexed(cases[0].source);
     await app.run();
-    expect(app.writeText).toHaveBeenLastCalledWith(cases[0].selection);
+    expect(app.writeText).toHaveBeenLastCalledWith(current);
     app.indexed();
     await app.run();
     expect(app.writeText).toHaveBeenLastCalledWith(current);
@@ -147,7 +149,56 @@ describe("command integration", () => {
   it("handles external modifications while metadata is pending", async () => {
     app.modify();
     await app.run();
+    expect(app.writeText).toHaveBeenCalledWith(cases[0].expected);
+    expect(app.getFileCache).not.toHaveBeenCalled();
+  });
+
+  it("uses the actual editor structure when references shift or disappear", async () => {
+    app.indexed();
+    const selection = "Edited[^new]";
+    app.setSelection(selection.length);
+    app.edit(selection + "\n\nOther content\n\n[^new]: A[^b]\n[^b]: B");
+    await app.run();
+    expect(app.writeText).toHaveBeenLastCalledWith(selection + "\n\n[^new]: A[^b]\n[^b]: B");
+    app.edit(selection + "\n\n[^a]: Old definition");
+    await app.run();
+    expect(app.writeText).toHaveBeenLastCalledWith(selection);
+  });
+
+  it("resolves a note that is still being indexed at startup", async () => {
+    app.getFileCache.mockReturnValue(null);
+    await app.run();
+    expect(app.writeText).toHaveBeenCalledWith(cases[0].expected);
+  });
+
+  it("defers to a current native index even if the Markdown parser would find a definition", async () => {
+    app.getFileCache.mockReturnValue({});
+    await app.run();
     expect(app.writeText).toHaveBeenCalledWith(cases[0].selection);
+  });
+
+  it("skips the metadata lookup for ordinary text", async () => {
+    app.setSelection(5);
+    await app.run();
+    expect(app.writeText).toHaveBeenCalledWith("Alpha");
+    expect(app.getFileCache).not.toHaveBeenCalled();
+  });
+
+  it("does not retain unrelated source snapshots during a vault reindex", async () => {
+    app.deactivate();
+    app.indexed();
+    await app.openMenu()[0].callback();
+    expect(app.getFileCache).toHaveBeenCalledOnce();
+    expect(app.writeText).toHaveBeenCalledWith(cases[0].expected);
+  });
+
+  it("keeps the matched snapshot of an edit indexed while the editor is inactive", async () => {
+    app.edit(cases[0].source);
+    app.deactivate();
+    app.indexed();
+    await app.openMenu()[0].callback();
+    expect(app.getFileCache).not.toHaveBeenCalled();
+    expect(app.writeText).toHaveBeenCalledWith(cases[0].expected);
   });
 
   it("catches clipboard rejection and preserves the note", async () => {
@@ -226,11 +277,11 @@ describe("editor context menu", () => {
     expect(app.notices).toEqual(["No text selected"]);
   });
 
-  it("uses the same stale-cache fallback and recovery", async () => {
+  it("also includes freshly edited footnotes from the menu", async () => {
     const current = cases[0].source.replace("Source", "Newest");
     app.edit(current);
     await app.openMenu()[0].callback();
-    expect(app.writeText).toHaveBeenLastCalledWith(cases[0].selection);
+    expect(app.writeText).toHaveBeenLastCalledWith(current);
     app.indexed();
     await app.openMenu()[0].callback();
     expect(app.writeText).toHaveBeenLastCalledWith(current);

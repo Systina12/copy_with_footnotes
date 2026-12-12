@@ -38,7 +38,9 @@ mapping. There is no semantic comparison. Only actual reference and label spans
 are rewritten, after the complete mapping has been computed.
 
 Removing definitions from the clipboard preserves separation between body
-paragraphs. Currency amounts such as `$5` and `$10` remain ordinary text.
+paragraphs. A wrapped line such as `2026. Title` stays with its footnote;
+an adjacent table stays in the body. Currency amounts such as `$5` and `$10`
+remain ordinary text.
 
 Definitions separated only by whitespace form one footnote block.
 
@@ -73,8 +75,10 @@ The command guards code, math, comments, inline footnotes, Wiki links, link
 destinations, HTML syntax, and reference-link definitions. It also guards an
 indented blank line that would turn the body into code, or a preceding backslash
 that would escape the first reference. Normal list/quote continuations and
-footnotes in Markdown link labels remain supported. A complete inline construct
-can be selected and replaced.
+references inside longer link labels such as `[Text[^a]](url)` remain supported.
+A link like `[^a](url)` and markers inside URL paths are not renamed as
+footnotes. Paste can replace a complete `[^a]` marker or insert beside it,
+but cannot split it in two.
 
 The completed edit is also checked locally. If joining the clipboard with the
 surrounding text would hide existing footnotes or create an extra definition,
@@ -88,9 +92,10 @@ Undo restores the original text and selection; Redo restores the paste.
 
 An edited note is saved when necessary to refresh metadata. The operation is
 cancelled if the file, source, selection, editor, or feature state changes while
-asynchronous work is pending. Concurrent invocations are rejected.
+asynchronous work is pending. Typing or switching editors releases a pending
+index wait immediately. Concurrent invocations are rejected.
 
-Clipboard definitions inside lists or blockquotes, citations, attachments, and
+Clipboard definitions inside lists or blockquotes, citation-manager syntax, attachments, and
 automatic renumbering of existing notes are outside this feature. Android/iOS
 physical-device checks remain outstanding. See [Verification](verification.md)
 for the tested versions and API limits.

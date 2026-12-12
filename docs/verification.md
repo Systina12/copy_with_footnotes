@@ -1,9 +1,26 @@
 # Verification
 
-This document covers Copy with Footnotes 0.2.2, including optional experimental
+This document covers Copy with Footnotes 0.2.3, including optional experimental
 Paste. Versions 0.1.0 and 0.1.1 contain Copy only.
 
-## Results
+## 0.2.3 review (2026-12-12)
+
+- Both official Obsidian metadata workers (1.8.7 and 1.13.7) passed 65 Copy
+  examples, 131 Paste examples, and 8 sequences of 5 consecutive pastes each.
+  Copy tests also run the editor-text fallback against the expected clipboard.
+  Cases cover wrapped years and nested references in citations, adjacent lists,
+  tables, headings, math, link labels and URLs, and partial marker replacement.
+- All 729 tests, lint, type checking and the production build passed. The
+  paste integration tests cover Undo before indexing, edits and editor switches
+  while waiting, and unrelated background indexing.
+- A separate smoke check loaded the production `main.js` in a simulated host.
+  Both command and menu routes passed for 64 non-empty Copy selections with
+  edited and indexed text (256 calls), and 131 Paste examples (262 calls).
+  The installed desktop and mobile applications were not tested for 0.2.3.
+- Plain text without a footnote marker skips Markdown parsing. Long runs of
+  blank lines and currency amounts no longer trigger repeated suffix scans.
+
+## Earlier releases
 
 The earlier native validation ran on 2026-09-09 for version 0.2.1.
 
@@ -94,7 +111,7 @@ and `footnoteRefs` in 1.8.7. The implementation uses:
 - Editor text, selection, cursor, and offset APIs, plus `Editor.transaction()`.
 - `MarkdownView`, its source/preview mode, and `save()` for metadata refresh.
 - `MetadataCache.getFileCache()` and `changed(file, source, cache)`.
-- Registered `editor-change`, `editor-menu`, and vault `modify` events.
+- Registered `editor-change`, `editor-menu`, `active-leaf-change` and vault `modify` events.
 - Command registration/removal, settings persistence, `PluginSettingTab`,
   `registerEditorExtension()`, and `Notice`.
 - Declarative setting definitions and value persistence on Obsidian 1.13+,
@@ -120,19 +137,25 @@ definitions. Short probes distinguish indented code from list continuations.
 ## Cache and source fidelity
 
 The current editor text supplies all copied or rewritten content. The plugin
-keeps the source/cache pair from `changed` in a WeakMap keyed by file.
+keeps source/cache pairs from `changed` for active or edited files, not
+every untouched file processed during a vault-wide reindex.
 
 - A cached pair must match the current buffer. LF/CRLF differences alone are
   projected into current offsets without modifying the cached object.
 - Bounds, reference text, definition markers, IDs, and line endings are checked.
   A visible traditional definition missing from destination metadata cancels Paste.
 - Paste calls `MarkdownView.save()` when a matching snapshot is unavailable,
-  then waits up to three seconds for metadata. The former 1.5-second wait could
-  expire before Obsidian's two-second automatic-save debounce.
+  then waits up to three seconds for metadata. Editing the note or leaving its
+  editor cancels the wait. Unrelated metadata updates do not reread the editor.
 - The file, active editor, source, selection, lifecycle, and enabled state are
   rechecked after asynchronous work. A disposed editor is not queried.
-- Copy returns the original selection while an observed edit lacks matching
-  metadata. It does not guess among conflicting duplicate definitions.
+- Copy prefers current Obsidian metadata. When an edit is ahead of the index
+  or no cache is available, it parses the current editor text synchronously
+  using the bundled Markdown parser. This path is read-only: it does not
+  force a save, wait for a refresh, or supply metadata to Paste. It uses the
+  whole note for context, excluding code and Obsidian-specific literal ranges.
+  Both paths use the same dependency order and skip conflicting definitions.
+  The fallback is tested against the Copy examples, not every Obsidian extension.
 
 Obsidian has no public synchronous reparse API or historical source version for
 caches created before plugin activation. Startup caches also rely on local

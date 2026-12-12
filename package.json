@@ -1,6 +1,6 @@
 {
   "name": "copy-with-footnotes",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Copy selected Markdown together with its referenced footnote definitions.",
   "main": "main.js",
   "type": "module",

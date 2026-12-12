@@ -226,5 +226,167 @@
     "source": "A[^a]\n\n[^a]: Same\n[^a]: Same",
     "selection": "A[^a]",
     "expected": "A[^a]\n\n[^a]: Same"
+  },
+  {
+    "name": "definition followed by display math",
+    "source": "A[^a]\n\n[^a]: Source\n$$\nE=mc^2\n$$",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "definition followed by a table",
+    "source": "A[^a]\n\n[^a]: Source\n| Topic | Result |\n|---|---|\n| Test | OK |",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "definition followed by a link definition",
+    "source": "A[^a]\n\n[^a]: Source\n[link]: https://example.org",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "apparent definition in a heading",
+    "source": "A[^a]\n\n[^a]: Not a definition\n---",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "definition followed by a heading",
+    "source": "A[^a]\n\n[^a]: Source\nHeading\n===",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "quoted definitions stay separate",
+    "source": "A[^a]\n\n> [^a]: Source\n> [^b]: Other",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n> [^a]: Source"
+  },
+  {
+    "name": "marker inside a quoted paragraph",
+    "source": "A[^a]\n\n> Ordinary text\n> [^a]: Not a definition",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "marker inside a list paragraph",
+    "source": "A[^a]\n\n- Ordinary text\n  [^a]: Not a definition",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "markers interrupting a paragraph",
+    "source": "A[^a]\n\nOrdinary text\n[^b]: Not a definition\n[^a]: Also not a definition",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "definition after display math",
+    "source": "A[^a]\n\n$$\nE=mc^2\n$$\n[^a]: Source",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "definition after a comment block",
+    "source": "A[^a]\n\n%%\ncomment\n%%\n[^a]: Source",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "definition with an indented thematic break",
+    "source": "A[^a]\n\n[^a]: Source\n    ---\n    More",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source\n    ---\n    More"
+  },
+  {
+    "name": "definition with an indented table",
+    "source": "A[^a]\n\n[^a]: Source\n    |a|b|\n    |-|-|",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source\n    |a|b|\n    |-|-|"
+  },
+  {
+    "name": "year on the next citation line",
+    "source": "A[^a]\n\n[^a]: Author.\n2026. Title[^b]\n[^b]: Detail",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n2026. Title[^b]\n[^b]: Detail"
+  },
+  {
+    "name": "regular list after a citation",
+    "source": "A[^a]\n\n[^a]: Author.\n2026. Title\n1. First\n2. Next",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n2026. Title"
+  },
+  {
+    "name": "numbered items separated by a blank line",
+    "source": "A[^a]\n\n[^a]: Author.\n2. More\n\n3. New list",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n2. More"
+  },
+  {
+    "name": "ordered list beginning at one",
+    "source": "A[^a]\n\n[^a]: Source\n1. First\n2. Second",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source"
+  },
+  {
+    "name": "wrapped year followed by an indented paragraph",
+    "source": "A[^a]\n\n[^a]: Author.\n2026. Title\n\n    Details[^b]\n[^b]: Detail",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n2026. Title\n\n    Details[^b]\n[^b]: Detail"
+  },
+  {
+    "name": "empty footnote before a numbered section",
+    "source": "A[^a]\n\n[^a]:\n2026. New section",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]:"
+  },
+  {
+    "name": "colon followed by prose on a continuation line",
+    "source": "A[^a]\n\n[^a]: Author.\n[source]: A paper by Smith",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n[source]: A paper by Smith"
+  },
+  {
+    "name": "pipe-like continuation without a table",
+    "source": "A[^a]\n\n[^a]: Source\nA | B\n|--",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Source\nA | B\n|--"
+  },
+  {
+    "name": "wrapped years with different punctuation",
+    "source": "A[^a]\n\n[^a]: Author.\n2026. Title\n2027) Second edition",
+    "selection": "A[^a]",
+    "expected": "A[^a]\n\n[^a]: Author.\n2026. Title\n2027) Second edition"
+  },
+  {
+    "name": "a link label equal to a marker is not a reference",
+    "source": "A[^a](target)\n\n[^a]: Not referenced",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "a reference inside a longer link label remains valid",
+    "source": "[A[^a]](target)\n\n[^a]: Source",
+    "selection": "[A[^a]](target)",
+    "expected": "[A[^a]](target)\n\n[^a]: Source"
+  },
+  {
+    "name": "an ordinary parenthesis after a reference",
+    "source": "A[^a](two words)\n\n[^a]: Source",
+    "selection": "A[^a](two words)",
+    "expected": "A[^a](two words)\n\n[^a]: Source"
+  },
+  {
+    "name": "a bare URL path is not a footnote",
+    "source": "https://example.org/A[^a]\n\n[^a]: Not referenced",
+    "selection": "A[^a]",
+    "expected": "A[^a]"
+  },
+  {
+    "name": "a reference following a complete link",
+    "source": "[link](https://example.org)[^a]\n\n[^a]: Source",
+    "selection": "[link](https://example.org)[^a]",
+    "expected": "[link](https://example.org)[^a]\n\n[^a]: Source"
   }
 ]

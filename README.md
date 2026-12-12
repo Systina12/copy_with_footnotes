@@ -33,6 +33,9 @@ Interesting result.[^smith]
 - Command Palette -> Copy selection
 - Right-click selected text -> Copy with footnotes
 
+You can copy immediately after editing a footnote. If Obsidian is still
+indexing, the plugin reads the current editor text without saving or waiting.
+
 Requires Obsidian 1.8.7 or later, in Source mode or Live Preview.
 
 ## Experimental Paste
@@ -52,4 +55,4 @@ Copy with Footnotes in Community plugins. No CSS file is needed.
 
 API findings and release checks: [Verification](docs/verification.md).
 
-Latest source review: [Code review, 2026-09-23](docs/review-2026-09-23.md).
+Latest changes: [Copy with Footnotes 0.2.3](docs/release-0.2.3.md).

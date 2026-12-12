@@ -12,7 +12,7 @@ interface IndexedNote { source: string; cache: CachedMetadata }
 export default class CopyWithFootnotesPlugin extends Plugin {
   private editedFiles = new WeakSet<TFile>();
   private indexedNotes = new WeakMap<TFile, IndexedNote>();
-  private cacheWaiters = new Set<() => void>();
+  private wakePaste?: (changed?: TFile) => void;
   private stopped = false;
   private pasteGeneration = 0;
   private pasteCommandRegistered = false;
@@ -23,12 +23,19 @@ export default class CopyWithFootnotesPlugin extends Plugin {
   async onload(): Promise<void> {
     this.registerEditorExtension(pasteHistory);
     this.registerEvent(this.app.metadataCache.on("changed", (file, source, cache) => {
-      this.indexedNotes.set(file, { source, cache });
-      for (const wake of this.cacheWaiters) wake();
+      // Vault files are long-lived WeakMap keys. A full reindex must not pin
+      // every untouched note's source text for the lifetime of the vault.
+      if (this.editedFiles.has(file) || this.app.workspace.getActiveViewOfType(MarkdownView)?.file === file) {
+        this.indexedNotes.set(file, { source, cache });
+      } else this.indexedNotes.delete(file);
+      this.wakePaste?.(file);
     }));
     this.registerEvent(this.app.workspace.on("editor-change", (_editor, info) => {
-      if (info.file) this.editedFiles.add(info.file);
+      if (!info.file) return;
+      this.editedFiles.add(info.file);
+      this.wakePaste?.(info.file);
     }));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.wakePaste?.()));
     this.registerEvent(this.app.vault.on("modify", (file) => {
       if (file instanceof TFile) this.editedFiles.add(file);
     }));
@@ -71,7 +78,7 @@ export default class CopyWithFootnotesPlugin extends Plugin {
   onunload(): void {
     this.stopped = true;
     this.pasteGeneration++;
-    for (const wake of this.cacheWaiters) wake();
+    this.wakePaste?.();
   }
 
   async updateSettings(update: Partial<FootnoteSettings>): Promise<void> {
@@ -80,7 +87,7 @@ export default class CopyWithFootnotesPlugin extends Plugin {
     if (next.enablePaste !== this.settings.enablePaste) this.pasteGeneration++;
     this.settings = next;
     this.syncPasteCommand();
-    for (const wake of this.cacheWaiters) wake();
+    this.wakePaste?.();
     this.settingsWrite = this.settingsWrite.then(async () => { if (!this.stopped) await this.saveData(next); }).catch((error: unknown) => {
       console.error("Copy with Footnotes: settings save failed", error);
       if (!this.stopped) new Notice("Could not save settings");
@@ -124,7 +131,12 @@ export default class CopyWithFootnotesPlugin extends Plugin {
         if (indexed) return indexed;
         const cache = this.app.metadataCache.getFileCache(file);
         const aligned = cache && metadataForSource(cache, saved, source);
-        if (aligned && !this.editedFiles.has(file)) return { source, cache: aligned };
+        if (aligned && !this.editedFiles.has(file)) {
+          // Undo can restore this exact text before the first index event.
+          const snapshot = { source, cache: aligned };
+          this.indexedNotes.set(file, snapshot);
+          return snapshot;
+        }
       } catch (error) { console.error("Copy with Footnotes: metadata unavailable", error); }
     }
     // requestSave() is debounced by two seconds. Waiting 1.5s without saving
@@ -138,16 +150,18 @@ export default class CopyWithFootnotesPlugin extends Plugin {
     return new Promise((resolve) => {
       const finish = (value: IndexedNote | null) => {
         window.clearTimeout(timer);
-        this.cacheWaiters.delete(check);
+        this.wakePaste = undefined;
         resolve(value);
       };
-      const check = () => {
-        const indexed = current();
-        if (indexed || !isCurrent()) finish(indexed);
-      };
       const timer = window.setTimeout(() => finish(null), 3000);
-      this.cacheWaiters.add(check);
-      check();
+      // Only one paste can be pending. Ignore unrelated reindexing, but
+      // release it immediately if typing or switching editors invalidates it.
+      this.wakePaste = (changed) => {
+        if (changed && changed !== file) return;
+        if (!isCurrent()) return finish(null);
+        const indexed = current();
+        if (indexed) finish(indexed);
+      };
     });
   }
 
@@ -238,12 +252,12 @@ export default class CopyWithFootnotesPlugin extends Plugin {
 
     let text = source.slice(selection.selectionStart, selection.selectionEnd);
     try {
-      const indexed = this.indexedNotes.get(file);
-      if (indexed) {
-        const cache = metadataForSource(indexed.cache, indexed.source, source);
-        text = buildClipboardText({ source, ...selection, cache, cacheSource: source });
-      } else if (!this.editedFiles.has(file)) {
-        text = buildClipboardText({ source, ...selection, cache: this.app.metadataCache.getFileCache(file) });
+      if (text.includes("[^")) {
+        const indexed = this.indexedNotes.get(file);
+        const cache = indexed ? metadataForSource(indexed.cache, indexed.source, source) :
+          this.editedFiles.has(file) ? null : this.app.metadataCache.getFileCache(file);
+        // Keep clipboard access in the original user gesture, even during indexing.
+        text = buildClipboardText({ source, ...selection, cache });
       }
     } catch (error) {
       console.error("Copy with Footnotes: metadata unavailable", error);

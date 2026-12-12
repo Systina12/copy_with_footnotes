@@ -1,4 +1,7 @@
-import type { CachedMetadata, CacheItem, Editor } from "obsidian";
+import type { CachedMetadata, Editor } from "obsidian";
+import { trailingLines } from "./separators";
+import { parseFootnoteSyntax } from "./markdown-context";
+import { validSpan, type Reference } from "./paste-markdown";
 
 type FootnoteMetadata = Pick<CachedMetadata, "footnotes" | "footnoteRefs">;
 
@@ -20,45 +23,31 @@ export function buildClipboardText({ source, selectionStart, selectionEnd, cache
   const start = Math.max(0, Math.min(selectionStart, selectionEnd, source.length));
   const end = Math.min(source.length, Math.max(selectionStart, selectionEnd, 0));
   const selection = source.slice(start, end);
-  if (!selection || !cache || (cacheSource !== undefined && cacheSource !== source)) {
-    return selection;
-  }
+  if (!selection.includes("[^") || (cacheSource !== undefined && cacheSource !== source)) return selection;
 
-  const refs = [...(cache.footnoteRefs ?? [])].sort((a, b) => offset(a) - offset(b));
-  // Validate metadata locations, never discover references by scanning Markdown.
-  if (refs.some((ref) => !validRange(source, ref) ||
-      source.slice(offset(ref), offset(ref, true)).toLowerCase() !== `[^${ref.id}]`)) {
-    return selection;
-  }
-
+  const index = cache ? nativeIndex(source, cache) : editorIndex(source);
+  if (!index) return selection;
+  const { refs } = index;
   const definitions = new Map<string, { start: number; end: number }>();
   const ambiguous = new Set<string>();
-  for (const definition of cache.footnotes ?? []) {
-    const from = offset(definition);
-    const to = offset(definition, true);
-    if (!validRange(source, definition)) continue;
-    // Inline footnotes also appear in footnotes; only accept a traditional marker.
-    const text = source.slice(from, to);
-    if (!text.replace(/^ {0,3}/, "").toLowerCase().startsWith(`[^${definition.id}]:`)) continue;
-    if (to !== source.length && source[to] !== "\n" && source[to] !== "\r") return selection;
-
+  for (const { id, start: from, end: to } of index.definitions) {
     // Include an existing blockquote/list prefix so the raw multiline block stays intact.
     const lineStart = source.lastIndexOf("\n", from - 1) + 1;
-    const existing = definitions.get(definition.id);
+    const existing = definitions.get(id);
     if (existing && source.slice(existing.start, existing.end).replace(/\r\n?/g, "\n").trim() !==
-        source.slice(lineStart, to).replace(/\r\n?/g, "\n").trim()) ambiguous.add(definition.id);
-    if (!existing) definitions.set(definition.id, { start: lineStart, end: to });
+        source.slice(lineStart, to).replace(/\r\n?/g, "\n").trim()) ambiguous.add(id);
+    if (!existing) definitions.set(id, { start: lineStart, end: to });
   }
 
   const inRange = (from: number, to: number) => {
     let low = 0, high = refs.length;
     while (low < high) {
       const middle = (low + high) >>> 1;
-      if (offset(refs[middle]) < from) low = middle + 1; else high = middle;
+      if (refs[middle].start < from) low = middle + 1; else high = middle;
     }
     const result: typeof refs = [];
-    for (let i = low; i < refs.length && offset(refs[i]) < to; i++) {
-      if (offset(refs[i], true) <= to) result.push(refs[i]);
+    for (let i = low; i < refs.length && refs[i].start < to; i++) {
+      if (refs[i].end <= to) result.push(refs[i]);
     }
     return result;
   };
@@ -85,18 +74,41 @@ export function buildClipboardText({ source, selectionStart, selectionEnd, cache
 
   if (appended.length === 0) return selection;
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const tail = selection.match(/(?:\r?\n[\t ]*)+$/)?.[0] ?? "";
-  const breaks = (tail.match(/\n/g) ?? []).length;
-  const finishBlankLine = tail.length > 0 && !tail.endsWith("\n") ? 1 : 0;
-  return selection + newline.repeat(Math.max(finishBlankLine, 2 - breaks)) + appended.join(newline);
+  return selection + newline.repeat(trailingLines(selection).needed) + appended.join(newline);
 }
 
-function offset(item: CacheItem, end = false): number {
-  return item.position[end ? "end" : "start"].offset;
+function nativeIndex(source: string, cache: FootnoteMetadata) {
+  const refs = (cache.footnoteRefs ?? []).map(({ id, position }) => ({
+    id, start: position.start.offset, end: position.end.offset,
+  })).sort((a, b) => a.start - b.start);
+  if (refs.some((ref) => !validSpan(source, ref) ||
+      source.slice(ref.start, ref.end).toLowerCase() !== `[^${ref.id}]`)) return null;
+
+  const definitions: Reference[] = [];
+  for (const { id, position } of cache.footnotes ?? []) {
+    const start = position.start.offset;
+    const end = position.end.offset;
+    if (!validSpan(source, { start, end })) continue;
+    // Inline footnotes also appear here. Inspect the marker, not the entire body.
+    const marker = `[^${id}]:`;
+    const prefix = source.slice(start, Math.min(end, start + marker.length + 3));
+    if (!prefix.replace(/^ {0,3}/, "").toLowerCase().startsWith(marker)) continue;
+    if (end !== source.length && source[end] !== "\n" && source[end] !== "\r") return null;
+    definitions.push({ id, start, end });
+  }
+  return { refs, definitions };
 }
 
-function validRange(source: string, item: CacheItem): boolean {
-  const start = offset(item);
-  const end = offset(item, true);
-  return Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= source.length;
+// The editor can be ahead of Obsidian's index for several seconds. Parse the
+// whole note (not the selection) so fences and other surrounding syntax count.
+function editorIndex(source: string) {
+  const parsed = parseFootnoteSyntax(source);
+  const definitions: Reference[] = [];
+  for (const { start, end, parent, interruptsParagraph } of parsed.definitions) {
+    if (interruptsParagraph || parent === "footnoteDefinition" || parsed.opaqueIndex.containing(start)) continue;
+    const marker = /^\[\^([^\s[\]\\]+)\]:/.exec(source.slice(start, end));
+    if (!marker) continue;
+    definitions.push({ id: marker[1].toLowerCase(), start, end });
+  }
+  return { refs: parsed.references, definitions };
 }
